@@ -1,0 +1,56 @@
+# Every number the study depends on. low/high feed the tornado chart and the Monte Carlo run.
+# Edit this file, then run:  python -m hpretrofit analyse
+column:            # Coelho et al., Processes 2026, 14, 867 (base case from Luyben)
+  feed_kmol_h: 500.0
+  feed_T_K: 322.0
+  feed_P_atm: 8.0            # assumed: just above column pressure; the paper does not state it in the text used
+  feed_z: {Isobutane: 0.49, N-butane: 0.49, Ethane: 0.02}
+  stages: 51                 # stage 1 = condenser, stage 51 = reboiler
+  feed_stage: 25
+  P_top_atm: 7.735
+  P_bottom_atm: 8.136
+  reflux: 7.074
+  distillate_kmol_h: 255.0
+  bottoms_kmol_h: 245.0
+  diameter_m: 2.89
+  tray_spacing_mm: 609.6
+heat_pump:
+  poly_eff: 0.72
+  motor_eff: 0.98
+  min_approach_K: 10.0       # same limit as the paper, for the reboiler and the preheater
+  min_condensing_margin_K: 1.0   # bubble point at least this far above the hot outlet, so condensation is complete
+  min_superheat_K: 5.0       # vapour stays this far above its dew point all the way through the compressor
+  max_pressure_ratio: 4.0    # per compressor casing, as in the paper
+  max_discharge_K: 423.0
+  U_reboiler: 0.568          # kW/m2/K, paper
+  U_preheater: 0.20          # kW/m2/K, paper
+economics:
+  electricity_rs_kwh: {low: 6.5, base: null, high: 10.5, source: "base is built up from the tariff below"}
+  tariff:                    # Gujarat HTP-I, GERC tariff schedule effective 1 April 2026
+    energy_rs_kwh: 4.30      # billing demand above 2500 kVA
+    voltage_rebate: 0.02     # 132 kV and above
+    demand_rs_kva_month: 475
+    peak_adder_rs_kwh: 0.85  # 8 h/day
+    solar_rebate_rs_kwh: 0.60  # 6 h/day
+    fuel_surcharge_rs_kwh: 2.45  # secondary source (thediscombill.com), in force from July 2026
+    duty: 0.15               # secondary source (thediscombill.com)
+    power_factor: 0.97
+  gas_usd_mmbtu: {low: 7.0, base: 12.2, high: 16.0, source: "large refinery on crude-linked term LNG, Ranjith Energy Digest 2026; gross heating value"}
+  boiler_eff: {low: 0.80, base: 0.85, high: 0.90, source: "assumed, net heating value basis"}
+  hours: {low: 7500, base: 8000, high: 8400, source: "8000 h in the paper"}
+  capex_factor: {low: 0.6, base: 1.0, high: 1.6, source: "early-stage estimate band; see the cost cross-check"}
+  contingency: 0.20          # added to the correlation cost
+  maintenance_frac: 0.03     # of capital cost per year
+  cooling_usd_gj: 0.354      # paper
+  rs_per_usd: 92.35          # FBIL reference rate, 21 December 2026
+  ms_index: 1622             # Marshall & Swift, paper
+  discount: 0.12
+  years: 10
+carbon:
+  grid_t_mwh: {low: 0.60, base: 0.675, high: 0.75, source: "CEA CO2 Baseline Database v22.0, FY 2025-26, weighted average incl. renewables and cross-border transfers"}
+  grid_operating_margin: 0.963   # CEA v22.0, FY 2025-26
+  grid_combined_margin: 0.705    # CEA v22.0, FY 2025-26
+  grid_us_paper: 0.3734
+  fuel_kg_gj: 56.1           # natural gas, net heating value, IPCC
+  coal_kg_gj: 94.6           # IPCC, other bituminous coal
+  coal_boiler_eff: 0.80

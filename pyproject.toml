@@ -1,0 +1,29 @@
+[project]
+name = "hpretrofit"
+version = "1.0.0"
+description = "Vapour-recompression heat pump retrofit of a de-isobutanizer, for Indian conditions"
+requires-python = ">=3.11"
+dependencies = ["numpy", "scipy", "pandas", "matplotlib", "pyyaml", "scikit-learn", "thermo", "pythonnet"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[tool.setuptools]
+packages = ["hpretrofit"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"hpretrofit/report.py" = ["E501"]   # report prose

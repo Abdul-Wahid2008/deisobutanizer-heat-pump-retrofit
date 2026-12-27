@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Heat pump retrofit explorer</title>
+<meta name="claude:search" content="Interactive engineering dashboard for a heat pump retrofit on a de-isobutanizer distillation column. Move sliders for compressor pressure, power price, gas price and grid emissions, and see CO2 cut, payback and net present value change on a live process flow diagram and charts. White page with a green band. Also: techno-economic calculator, vapour recompression decision tool.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#eaf4ee);--dim:light-dark(#5b6460,#9db0a5);--line:light-dark(#d9e2dd,#244034);
+--mist:light-dark(#eafaf2,#0d2117);--tint:light-dark(#d3f4e3,#12402a);--accent:light-dark(#00a862,#00a862);--band:light-dark(#007a47,#005c36);--vap:light-dark(#f47230,#e76624);--liq:light-dark(#257de0,#338ced)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.6vw,52px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,50px);max-width:22ch}h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:10px}
+p{margin:12px 0;max-width:68ch}a{color:inherit}
+.tool{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start;margin-top:26px}
+label{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:15px}
+output{font-weight:700;white-space:nowrap}
+input[type=range]{width:100%;height:44px;margin:0 0 4px;accent-color:var(--accent)}
+.set{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover,button[aria-pressed=true]{border-color:var(--accent);background:var(--mist)}
+:focus-visible{outline:3px solid var(--liq);outline-offset:2px}
+.green{background:var(--band);color:#fff}.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.figs b{display:block;font:500 clamp(28px,4.4vw,54px)/1.05 "Space Grotesk",Inter,sans-serif;white-space:nowrap}
+#verdict{font-size:18px;margin:18px 0 0;max-width:75ch}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px)}
+.plot{position:relative}svg.chart{width:100%;height:330px;display:block;touch-action:pan-y}
+svg.chart text{font-size:13px;fill:var(--dim)}svg.chart .lab{fill:var(--ink);font-weight:600}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:6px;font-size:14px;display:none;z-index:9;white-space:nowrap}
+table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}th{font-size:14px;color:var(--dim);font-weight:600}.mist{background:var(--mist)}
+ul{padding-left:20px;max-width:72ch}li{margin:6px 0}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin-bottom:12px}.key i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+/*PFD_CSS*/
+@media(max-width:860px){.tool,.two{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.pfd text{font-size:19px}.pfd .dim{font-size:18px}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;border:0;padding:3px 0}.stack td:first-child{font-weight:700}.stack td:not(:first-child)::before{content:attr(data-l);color:var(--dim)}}
+</style></head><body>
+<section class="band"><div class="in">
+<h1>A smaller heat pump saves more on India’s grid</h1>
+<p>This refinery column separates isobutane from n-butane and uses 10.5 MW of steam. A heat pump can compress the column’s own overhead vapour and use it to boil the bottom. Move the sliders to see how hard it should compress.</p>
+<div class="tool">
+<div><!--PFD--></div>
+<div>
+<label for="p">Compressor outlet pressure <output id="o-p"></output></label><input id="p" type="range" min="{{PMIN}}" max="30" step="0.1">
+<label for="elec">Electricity price <output id="o-elec"></output></label><input id="elec" type="range" min="3" max="14" step="0.01">
+<label for="gas">Gas price <output id="o-gas"></output></label><input id="gas" type="range" min="3" max="20" step="0.1">
+<label for="grid">Grid emissions <output id="o-grid"></output></label><input id="grid" type="range" min="0" max="1.1" step="0.005">
+<div class="set" id="grids"></div>
+<label for="capex">Equipment cost against estimate <output id="o-capex"></output></label><input id="capex" type="range" min="0.5" max="2.5" step="0.05">
+<div class="set"><button id="reset" type="button">Reset to the study’s base case</button></div>
+</div></div></div></section>
+<section class="band green"><div class="in"><div class="figs">
+<div><b id="f-cut"></b>CO2 cut against steam</div><div><b id="f-pay"></b>payback</div><div><b id="f-npv"></b>10-year net present value</div><div><b id="f-t"></b>CO2 avoided a year</div>
+</div><p id="verdict" aria-live="polite"></p></div></section>
+<section class="band"><div class="in two">
+<div><h2>Extra pressure buys little extra heat</h2><p>Above the best point, each extra 1 MW of electricity adds only about 1 MW of heat. Steam from gas emits far less than that electricity does.</p><div class="plot"><svg class="chart" id="c1" role="img" aria-label="CO2 cut against compressor outlet pressure at the chosen grid emissions"></svg></div></div>
+<div><h2>The cleaner the grid, the smaller the gap</h2><p>The two published designs run almost without steam, so they suit a very clean grid. The low-pressure design wins on India’s.</p><div class="key" id="k2"></div><div class="plot"><svg class="chart" id="c2" role="img" aria-label="CO2 cut against grid emission factor for three designs"></svg></div></div>
+</div></section>
+<section class="band mist"><div class="in">
+<h2>The three designs at your prices</h2>
+<table class="stack"><thead><tr><th>Design</th><th>Outlet, atm</th><th>Power, MW</th><th>Steam, MW</th><th>CO2 cut</th><th>Equipment, ₹ crore</th><th>Saving, ₹ crore/y</th><th>Payback, years</th></tr></thead><tbody id="rows"></tbody></table>
+</div></section>
+<section class="band"><div class="in two">
+<div><h2>When does it pay?</h2><p>Payback of the chosen pressure at each pair of prices. The ring marks your sliders.</p><div class="key" id="k3"></div><div class="plot"><svg class="chart" id="c3" role="img" aria-label="Map of payback against electricity and gas price"></svg></div></div>
+<div><h2>What this can and cannot tell you</h2><ul>
+<li>It is a screening study of a published column, with no plant data. Equipment cost could be off by half either way.</li>
+<li>The process results come from DWSIM 9.0.5 and were checked with a second model. Points between simulated pressures are interpolated.</li>
+<li>Base prices: Gujarat’s industrial tariff from April 2026 with its fuel surcharge and duty, and term LNG at $12.2 per MMBtu.</li>
+<li>India’s grid factor, 0.675 t/MWh, is the 2025-26 average in the <a href="https://cea.nic.in/api/cdm-report-version/view-pdf/en/82">Central Electricity Authority database, version 22</a>.</li>
+<li>If the site has surplus low-pressure steam, its steam is almost free and the retrofit may save nothing.</li>
+<li>Published designs: <a href="https://doi.org/10.3390/pr14050867">Coelho et al., Processes 2026, 14, 867</a>. That study aimed to replace steam completely, which is a different goal.</li>
+</ul></div></div></section>
+<div id="tip" role="status"></div>
+<script>
+{
+/*MODEL*/
+const D = /*DATA*/;
+const $ = id => document.getElementById(id), K = D.k, B = { p: D.designs.optimum.P_out, ...D.base }, ids = ["p", "elec", "gas", "grid", "capex"];
+const GRIDS = [["India average", 0.675], ["India, fossil plants", 0.963], ["US (published study)", 0.3734], ["Mostly solar and wind", 0.05]];
+const COL = { optimum: "var(--accent)", paper_preheat: "var(--liq)", paper_no_preheat: "var(--vap)" }, SHORT = { optimum: "This study", paper_preheat: "Published, preheater", paper_no_preheat: "Published, no preheater" };
+const f = (x, n = 1) => x.toFixed(n), yrs = x => x > 50 ? "never" : f(x);
+let v = { ...B };
+const PMIN = D.points[0].P_out, chosen = () => atPressure(D.points, Math.max(v.p, PMIN));
+$("grids").innerHTML = GRIDS.map(([n, g]) => `<button type="button" data-g="${g}">${n}</button>`).join("");
+
+const key = (id, items) => $(id).innerHTML = items.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join("");
+key("k2", Object.keys(SHORT).map(n => [COL[n], SHORT[n]]));
+
+function chart(id, xr, yr, xl, yl, xt, yt, draw) {
+  const s = $(id), w = s.clientWidth, h = s.clientHeight, m = { l: 44, r: 14, t: 24, b: 44 };
+  const X = x => m.l + (x - xr[0]) / (xr[1] - xr[0]) * (w - m.l - m.r), Y = y => h - m.b - (y - yr[0]) / (yr[1] - yr[0]) * (h - m.t - m.b);
+  s.innerHTML = yt.map(t => `<line x1="${m.l}" x2="${w - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${m.l - 7}" y="${Y(t) + 4}" text-anchor="end">${t}</text>`).join("")
+    + xt.map(t => `<text x="${X(t)}" y="${h - m.b + 18}" text-anchor="middle">${t}</text>`).join("")
+    + `<text x="${w - m.r}" y="${h - 6}" text-anchor="end">${xl}</text><text x="0" y="13">${yl}</text>` + draw(X, Y, w);
+  s.inv = px => xr[0] + (px - m.l) / (w - m.l - m.r) * (xr[1] - xr[0]);
+  s.invY = py => yr[0] + (h - m.b - py) / (h - m.t - m.b) * (yr[1] - yr[0]);
+  s.xr = xr; s.yr = yr;
+}
+const line = (pts, X, Y, c) => `<polyline points="${pts.map(([x, y]) => X(x) + "," + Y(y)).join(" ")}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>`;
+const dot = (x, y, c) => `<circle cx="${x}" cy="${y}" r="6" fill="${c}" stroke="var(--bg)" stroke-width="2"/>`;
+const clip = (y, lo) => Math.max(lo, y);
+const PB = [1.5, 2, 3, 5], SHADE = ["#0f4a96", "#1b64be", "#338ced", "#84b9f3", "light-dark(#e7e7e7,#2a2f2c)"], bin = y => PB.findIndex(e => y < e) < 0 ? 4 : PB.findIndex(e => y < e);
+
+key("k3", ["Under 1.5 years", "1.5 to 2", "2 to 3", "3 to 5", "Over 5 or never"].map((t, i) => [SHADE[i], t]));
+
+function draw() {
+  const c = chosen(), r = evaluate(c, v, K);
+  chart("c1", [15, 30], [-20, 100], "Outlet pressure, atm", "CO2 cut, %", [15, 20, 25, 30], [0, 25, 50, 75, 100], (X, Y) =>
+    line(D.points.map(q => [q.P_out, clip(evaluate(q, v, K).cut, -20)]), X, Y, COL.optimum) + dot(X(c.P_out), Y(clip(r.cut, -20)), COL.optimum)
+    + `<text class="lab" x="${X(c.P_out) + 10}" y="${Y(clip(r.cut, -20)) - 10}">${f(r.cut, 0)}% at ${f(c.P_out)} atm</text>`);
+  chart("c2", [0, 1.1], [-40, 100], "Grid emissions, t CO2 per MWh", "CO2 cut, %", [0, 0.25, 0.5, 0.75, 1], [-25, 0, 25, 50, 75, 100], (X, Y) => {
+    let out = `<line x1="${X(v.grid)}" x2="${X(v.grid)}" y1="${Y(100)}" y2="${Y(-40)}" stroke="var(--dim)" stroke-dasharray="6 4" stroke-width="1.5"/>`;
+    for (const n in D.designs) {
+      const at = g => clip(evaluate(D.designs[n], { ...v, grid: g }, K).cut, -40);
+      out += line([0, 1.1].map(g => [g, at(g)]), X, Y, COL[n]) + dot(X(v.grid), Y(at(v.grid)), COL[n]);
+    }
+    return out; });
+  const N = 44;
+  chart("c3", [3, 14], [3, 20], "Electricity, ₹ per kWh", "Gas, $ per MMBtu", [4, 6, 8, 10, 12, 14], [5, 10, 15, 20], (X, Y) => {
+    let out = "";
+    for (let j = 0; j < N; j++) { // one strip per gas price, merged where the band is the same
+      const g = 3 + (j + 0.5) * 17 / N; let start = 0, last = -1;
+      for (let i = 0; i <= N; i++) {
+        const b = i < N ? bin(evaluate(c, { ...v, gas: g, elec: 3 + (i + 0.5) * 11 / N }, K).payback) : -2;
+        if (b !== last) { if (last >= 0) out += `<rect x="${X(3 + start * 11 / N)}" y="${Y(3 + (j + 1) * 17 / N)}" width="${X(3 + i * 11 / N) - X(3 + start * 11 / N) + 0.5}" height="${Y(3) - Y(3 + 17 / N) + 0.6}" fill="${SHADE[last]}"/>`; start = i; last = b; }
+      }
+    }
+    return out + `<circle cx="${X(v.elec)}" cy="${Y(v.gas)}" r="8" fill="#fff" stroke="#0b0b10" stroke-width="2.5"/>`; });
+  $("o-p").textContent = f(c.P_out) + " atm"; $("o-elec").textContent = "₹" + f(v.elec, 2) + " per kWh"; $("o-gas").textContent = "$" + f(v.gas) + " per MMBtu";
+  $("o-grid").textContent = f(v.grid, 3) + " t/MWh"; $("o-capex").textContent = "× " + f(v.capex, 2);
+  $("f-cut").textContent = f(r.cut, 0) + "%"; $("f-pay").textContent = r.payback > 50 ? "Never" : f(r.payback) + " years"; $("f-npv").textContent = (r.npv < 0 ? "−" : "") + "₹" + f(Math.abs(r.npv), 0) + " cr"; $("f-t").textContent = Math.round(r.tonnes / 100) * 100 / 1000 + " kt";
+  $("pfd-power").textContent = f(r.power / 1000, 2) + " MW power"; $("pfd-heat").textContent = f(r.heat / 1000) + " MW of heat"; $("pfd-steam").textContent = f(r.steam / 1000, 2) + " MW"; $("pfd-discharge").textContent = f(c.P_out) + " atm, " + f(c.T_discharge - 273.15, 0) + " °C";
+  const all = D.points.map(q => [q.P_out, evaluate(q, v, K)]), bc = all.reduce((a, b) => b[1].cut > a[1].cut ? b : a), bn = all.reduce((a, b) => b[1].npv > a[1].npv ? b : a);
+  $("verdict").textContent = (r.npv > 0 && r.cut > 0 ? "Worth a detailed study: it saves both money and CO2. " : r.npv > 0 ? "It saves money but emits more CO2 than steam. " : r.cut > 0 ? "It cuts CO2 but does not earn back its cost in 10 years at a 12% discount rate. " : "Not worth doing here: it loses money and emits more CO2. ")
+    + `At these settings the best pressure is ${f(bc[0])} atm for CO2 and ${f(bn[0])} atm for money.`;
+  const heads = [...document.querySelectorAll("thead th")].map(t => t.textContent);
+  $("rows").innerHTML = ["optimum", "paper_preheat", "paper_no_preheat"].map(n => { const q = D.designs[n], e = evaluate(q, v, K);
+    return "<tr>" + [D.names[n], f(q.P_out), f(e.power / 1000, 2), f(e.steam / 1000, 2), f(e.cut, 0) + "%", f(e.capex, 0), f(e.saving), yrs(e.payback)].map((t, i) => `<td data-l="${heads[i]}">${t}</td>`).join("") + "</tr>"; }).join("");
+  document.querySelectorAll("#grids button").forEach(b => b.setAttribute("aria-pressed", Math.abs(b.dataset.g - v.grid) < 0.003));
+}
+const sync = () => ids.forEach(i => $(i).value = v[i]);
+ids.forEach(i => $(i).addEventListener("input", () => { v[i] = +$(i).value; save(); draw(); }));
+$("grids").addEventListener("click", e => { if (e.target.dataset.g) { v.grid = +e.target.dataset.g; $("grid").value = v.grid; save(); draw(); } });
+$("reset").addEventListener("click", () => { v = { ...B }; sync(); save(); draw(); });
+const save = () => { try { localStorage.setItem("hp-explorer", JSON.stringify(v)); } catch {} };
+const tip = (s, fn) => { const el = $(s); el.addEventListener("pointermove", e => { const b = el.getBoundingClientRect(), x = el.inv(e.clientX - b.left), y = el.invY(e.clientY - b.top);
+  if (x < el.xr[0] || x > el.xr[1] || y < el.yr[0] || y > el.yr[1]) { $("tip").style.display = "none"; return; }
+  $("tip").textContent = fn(x, y); $("tip").style.display = "block"; $("tip").style.left = Math.min(innerWidth - $("tip").offsetWidth - 8, e.clientX + 14) + "px"; $("tip").style.top = e.clientY - 40 + "px"; });
+  el.addEventListener("pointerleave", () => $("tip").style.display = "none"); };
+tip("c1", x => { const q = Math.max(x, PMIN); return `${f(q)} atm: ${f(evaluate(atPressure(D.points, q), v, K).cut, 0)}% cut`; });
+tip("c2", x => `${f(x, 2)} t/MWh: ` + ["optimum", "paper_preheat", "paper_no_preheat"].map(n => f(evaluate(D.designs[n], { ...v, grid: x }, K).cut, 0) + "%").join(" / "));
+tip("c3", (x, y) => { const p = evaluate(chosen(), { ...v, elec: x, gas: y }, K).payback; return `₹${f(x)}, $${f(y)}: ` + (p > 50 ? "never pays back" : `${f(p)} years`); });
+try { const old = JSON.parse(localStorage.getItem("hp-explorer")); if (old && ids.every(i => Number.isFinite(old[i]))) v = old; } catch {}
+sync(); draw();
+const ro = new ResizeObserver(draw); ro.observe($("c1"));
+}
+</script></body></html>
