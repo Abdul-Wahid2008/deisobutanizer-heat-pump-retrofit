@@ -32,8 +32,8 @@ economics:
     demand_rs_kva_month: 475
     peak_adder_rs_kwh: 0.85  # 8 h/day
     solar_rebate_rs_kwh: 0.60  # 6 h/day
-    fuel_surcharge_rs_kwh: 2.45  # secondary source (thediscombill.com), in force from July 2026
-    duty: 0.15               # secondary source (thediscombill.com)
+    fuel_surcharge_rs_kwh: 2.45  # secondary source (thediscombill.com), in force from July 2026; a further 3.99% is not included, its base is not stated
+    duty: 0.15               # secondary source (thediscombill.com); charged here on the surcharge too, which may be too high
     power_factor: 0.97
   gas_usd_mmbtu: {low: 7.0, base: 12.2, high: 16.0, source: "large refinery on crude-linked term LNG, Ranjith Energy Digest 2026; gross heating value"}
   boiler_eff: {low: 0.80, base: 0.85, high: 0.90, source: "assumed, net heating value basis"}

@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 
 from . import economics as eco
+from . import independent as ind
 from .config import PARAMS, RESULTS
 
 C = PARAMS["carbon"]
@@ -46,6 +47,59 @@ def tornado(design, base):
     return sorted(rows, key=lambda r: -abs(r["npv_high"] - r["npv_low"]))
 
 
+def srk_check():
+    saved = json.loads((RESULTS / "srk_check.json").read_text())
+    out = {}
+    for k, d in saved["designs"].items():
+        r = eco.evaluate(d, saved["column"])
+        out[k] = dict(P_out=d["P_out"], **{n: float(r[n]) for n in ("co2_cut_pct", "payback_y", "npv_cr")})
+    return out
+
+
+def duty_gaps(designs, base):
+    """Largest gap, in %, between DWSIM's heat duties and the same duties from the second model."""
+    flow = PARAMS["column"]["distillate_kmol_h"] * (PARAMS["column"]["reflux"] + 1) / 3.6
+    gaps = {}
+    for d in designs.values():
+        again = ind.loop_duties(base["x_dist"], flow, d["P_top"], d)
+        for q in ("Q_reb", "Q_pre", "Q_trim"):
+            if d[q] > 1:
+                gaps[q] = max(gaps.get(q, 0.0), abs(100 * (again[q] / d[q] - 1)))
+    return gaps
+
+
+def pressure_drop(best, base, loss=0.2):
+    """Effect of losing `loss` atm before the compressor and again after it. The base case ignores both."""
+    flow = PARAMS["column"]["distillate_kmol_h"] * (PARAMS["column"]["reflux"] + 1) / 3.6
+    w = [ind.compressor(base["x_dist"], flow, p0, p1, best["T_suction"])[0] for p0, p1 in
+         ((best["P_top"], best["P_out"]), (best["P_top"] - loss, best["P_out"] + loss))]
+    extra = best["W"] * (w[1] / w[0] - 1)
+    r = eco.evaluate({**best, "W": best["W"] + extra, "Q_reb": best["Q_reb"] + extra}, base)
+    return dict(loss_atm=loss, power_pct=100 * (w[1] / w[0] - 1), **{n: float(r[n]) for n in ("co2_cut_pct", "payback_y")})
+
+
+def paper_costs(designs):
+    """Coelho et al. 2026, Table 4, rebuilt from their duties with the cost equations used here. Million USD."""
+    e, col, hours = PARAMS["economics"], PARAMS["column"], 8000
+    ms, dia, trays = e["ms_index"] / 280, col["diameter_m"], col["stages"] - 2
+    height, p_bar = trays * col["tray_spacing_mm"] / 1000 * 1.2, col["P_top_atm"] * 1.01325
+    f_p = 1 + 0.0074 * (p_bar - 3.48) + 0.00023 * (p_bar - 3.48) ** 2
+    column = ms * (957.9 * dia ** 1.066 * height ** 0.802 * (2.18 + f_p) + 97.243 * dia ** 1.55 * height)
+    cooler = lambda q: eco.exchanger_usd(q / (0.852 * 12), 0.8, 0)  # noqa: E731
+    gj = 3.6e-3 * hours
+    capex = dict(steam=column + cooler(10386) + eco.exchanger_usd(10626 / (0.568 * (433 - 345)), 1.35, 0))
+    opex = dict(steam=(10626 * 7.78 + 10386 * e["cooling_usd_gj"]) * gj)
+    for k, kw, trim, f in (("paper_no_preheat", 3185, 3004, 0.52), ("paper_preheat", 2236, 2097, 0.25)):
+        d = designs[k]
+        pre = eco.exchanger_usd(d["A_pre"], 0.8, 0.25) if d["A_pre"] else 0
+        capex[k] = column + eco.compressor_usd(kw) + eco.exchanger_usd(d["A_reb"], 1.35, f) + pre + cooler(d["Q_trim"])
+        opex[k] = (kw * 16.67 + trim * e["cooling_usd_gj"]) * gj
+    published = dict(capex=dict(steam=2.200, paper_no_preheat=10.938, paper_preheat=9.247),
+                     opex=dict(steam=2.487, paper_no_preheat=1.559, paper_preheat=1.093))
+    return [dict(design=k, item=n, published=published[n][k], rebuilt=x[k] / 1e6, diff_pct=100 * (x[k] / 1e6 / published[n][k] - 1))
+            for n, x in (("capex", capex), ("opex", opex)) for k in x]
+
+
 def main():
     cols, cases, designs, opt = load()
     base = cols["packages"][0]
@@ -55,7 +109,7 @@ def main():
     stats, draws, mc = monte_carlo(designs, base)
     pd.DataFrame({**draws, "payback_y": mc["optimum"]["payback_y"], "npv_cr": mc["optimum"]["npv_cr"],
                   "co2_cut_pct": mc["optimum"]["co2_cut_pct"]}).to_csv(RESULTS / "monte_carlo.csv.gz", index=False,
-                                                                       float_format="%.5g")
+                                                                       float_format="%.5g", compression=dict(method="gzip", mtime=0))
 
     grids = dict(us_paper=C["grid_us_paper"], india_average=C["grid_t_mwh"]["base"],
                  india_combined_margin=C["grid_combined_margin"], india_operating_margin=C["grid_operating_margin"])
@@ -96,6 +150,8 @@ def main():
         cost_check=dict(paper_correlation_musd=eco.compressor_usd(kw) / 1e6, turton_musd=eco.compressor_usd_turton(kw) / 1e6),
         paper_check=paper_check(cols, designs), cases=dict(total=len(cases), sample=int((cases.tag == "sample").sum()),
                                                            worst_power_gap_pct=float((abs(cases.W / cases.W_check - 1)).max() * 100)),
+        srk=srk_check(), duty_gap_pct=duty_gaps(designs, base), pressure_drop=pressure_drop(best, base),
+        paper_costs=paper_costs(designs),
         fast_model=opt["fast_model"], optimum_alternatives=opt["alternatives"])
     (RESULTS / "summary.json").write_text(json.dumps(summary, indent=1, default=float), encoding="utf-8")
     return summary

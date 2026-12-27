@@ -123,10 +123,26 @@ def test_surplus_heat_is_bypassed():
     assert r["power_kw"] == pytest.approx(1000 * 0.8 / 0.98)
 
 
-def test_paper_economics_are_reproduced():
-    """Compressor plus reboiler of the published no-preheater design: 10.938 less the 2.2 column, in million USD."""
-    assert eco.compressor_usd(3185) / 1e6 == pytest.approx(8.8, abs=0.1)
-    assert 3185 * 8000 * 0.0036 * 16.67 / 1e6 == pytest.approx(1.559, rel=0.03)   # paper's yearly running cost
+def test_paper_economics_are_reproduced(data):
+    """All six totals of Table 4 in Coelho et al. 2026, from the paper's duties and the equations used here."""
+    assert eco.compressor_usd(3185) / 1e6 == pytest.approx(8.842, rel=0.005)
+    assert eco.compressor_usd(2236) / 1e6 == pytest.approx(6.616, rel=0.005)
+    rows = analyse.paper_costs(data["designs"])
+    assert len(rows) == 6
+    for r in rows:
+        assert abs(r["diff_pct"]) < (3 if r["item"] == "capex" else 0.5), r
+
+
+def test_heat_duties_against_independent_model(data):
+    gaps = analyse.duty_gaps(data["designs"], data["base"])
+    assert gaps["Q_reb"] < 0.5 and gaps["Q_pre"] < 2 and gaps["Q_trim"] < 2
+
+
+def test_conclusion_holds_with_another_property_method(data):
+    pr, srk = data["summary"]["designs"], data["summary"]["srk"]
+    for k in srk:
+        assert srk[k]["co2_cut_pct"] == pytest.approx(pr[k]["result"]["co2_cut_pct"], abs=1.5)
+        assert srk[k]["payback_y"] == pytest.approx(pr[k]["result"]["payback_y"], abs=0.2)
 
 
 def test_tariff_by_hand():

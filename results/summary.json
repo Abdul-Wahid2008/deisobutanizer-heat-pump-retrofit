@@ -424,6 +424,75 @@
   "sample": 512,
   "worst_power_gap_pct": 1.247975040499183
  },
+ "srk": {
+  "optimum": {
+   "P_out": 15.452730568227416,
+   "co2_cut_pct": 54.11144416480359,
+   "payback_y": 2.3000951744867897,
+   "npv_cr": 93.94876107366066
+  },
+  "paper_preheat": {
+   "P_out": 24.52,
+   "co2_cut_pct": 37.40507682827433,
+   "payback_y": 3.5026597182652837,
+   "npv_cr": 52.29491830703289
+  }
+ },
+ "duty_gap_pct": {
+  "Q_reb": 0.4024245696350848,
+  "Q_trim": 1.2846883140688714,
+  "Q_pre": 1.6605621917876623
+ },
+ "pressure_drop": {
+  "loss_atm": 0.2,
+  "power_pct": 6.2638138231694285,
+  "co2_cut_pct": 53.30877227007159,
+  "payback_y": 2.39894156473023
+ },
+ "paper_costs": [
+  {
+   "design": "steam",
+   "item": "capex",
+   "published": 2.2,
+   "rebuilt": 2.1719718592103474,
+   "diff_pct": -1.2740063995296702
+  },
+  {
+   "design": "paper_no_preheat",
+   "item": "capex",
+   "published": 10.938,
+   "rebuilt": 10.839498364529875,
+   "diff_pct": -0.9005452136599534
+  },
+  {
+   "design": "paper_preheat",
+   "item": "capex",
+   "published": 9.247,
+   "rebuilt": 9.055985059048448,
+   "diff_pct": -2.065696344236534
+  },
+  {
+   "design": "steam",
+   "item": "opex",
+   "published": 2.487,
+   "rebuilt": 2.4867914112,
+   "diff_pct": -0.008387165259349239
+  },
+  {
+   "design": "paper_no_preheat",
+   "item": "opex",
+   "published": 1.559,
+   "rebuilt": 1.5597321408000002,
+   "diff_pct": 0.0469622065426778
+  },
+  {
+   "design": "paper_preheat",
+   "item": "opex",
+   "published": 1.093,
+   "rebuilt": 1.0948739904000002,
+   "diff_pct": 0.1714538334858462
+  }
+ ],
  "fast_model": {
   "train": 409,
   "test": 103,

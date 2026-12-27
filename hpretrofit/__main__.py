@@ -35,6 +35,7 @@ def main(step="all"):
     if step in ("cases", "all"):
         from . import simulate
         simulate.run_cases()
+        simulate.run_srk()
     if step in ("optimise", "all"):
         optimise()
     if step in ("analyse", "all"):

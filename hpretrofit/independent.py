@@ -8,7 +8,7 @@ from functools import lru_cache
 
 import numpy as np
 from scipy.interpolate import CubicSpline
-from thermo import PRMIX, CEOSGas, CEOSLiquid, ChemicalConstantsPackage, FlashVL
+from thermo import PRMIX, SRKMIX, CEOSGas, CEOSLiquid, ChemicalConstantsPackage, FlashVL
 from thermo.interaction_parameters import IPDB
 
 from .config import ATM, PARAMS
@@ -20,6 +20,8 @@ _kw = dict(eos_kwargs=dict(Tcs=_c.Tcs, Pcs=_c.Pcs, omegas=_c.omegas, kijs=_kij),
            HeatCapacityGases=_p.HeatCapacityGases)
 flasher = FlashVL(_c, _p, liquid=CEOSLiquid(PRMIX, **_kw), gas=CEOSGas(PRMIX, **_kw))
 MW = np.array(_c.MWs)
+_srk = dict(eos_kwargs=dict(Tcs=_c.Tcs, Pcs=_c.Pcs, omegas=_c.omegas), HeatCapacityGases=_p.HeatCapacityGases)
+flasher_srk = FlashVL(_c, _p, liquid=CEOSLiquid(SRKMIX, **_srk), gas=CEOSGas(SRKMIX, **_srk))   # property check only
 
 
 # ---------------------------------------------------------------- compressor and exchangers
@@ -47,8 +49,8 @@ def bubble_T(z, p_atm):
     return flasher.flash(VF=0, P=p_atm * ATM, zs=z).T
 
 
-def bubble_P(z, T):
-    return flasher.flash(VF=0, T=T, zs=z).P / ATM
+def bubble_P(z, T, model=flasher):
+    return model.flash(VF=0, T=T, zs=z).P / ATM
 
 
 def reboiler_area(z, q_kw, p_out, t_discharge, t_boil, t_hot_out, u=HP["U_reboiler"], n=41):
@@ -67,6 +69,19 @@ def preheater_area(q_kw, t_cold_in, t_cold_out, t_hot_in, t_hot_out, u=HP["U_pre
         return math.inf, min(d1, d2)
     lmtd = d1 if abs(d1 - d2) < 1e-6 else (d1 - d2) / math.log(d1 / d2)
     return q_kw / (u * lmtd), min(d1, d2)
+
+
+def loop_duties(z, mol_s, p_in, case):
+    """Heat duties (kW) of one DWSIM case, recomputed here from its temperatures and pressures alone."""
+    p_out, t_suc = case["P_out"], case["T_suction"]
+    preheated = t_suc is not None and case["Q_pre"] > 1
+    w, _, _ = compressor(z, mol_s, p_in, p_out, t_suc if preheated else None)
+    over = flasher.flash(VF=1, P=p_in * ATM, zs=z).H()
+    suction = flasher.flash(T=t_suc, P=p_in * ATM, zs=z).H() if preheated else over
+    hot_out = flasher.flash(T=case["T_hot_out"], P=p_out * ATM, zs=z).H()
+    drum = flasher.flash(VF=0, P=p_in * ATM, zs=z).H()
+    pre = mol_s * (suction - over) / 1000
+    return dict(W=w, Q_reb=mol_s * (suction - hot_out) / 1000 + w, Q_pre=pre, Q_trim=mol_s * (hot_out - drum) / 1000 - pre)
 
 
 # ---------------------------------------------------------------- column

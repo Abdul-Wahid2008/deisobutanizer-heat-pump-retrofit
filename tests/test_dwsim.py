@@ -32,6 +32,15 @@ def test_best_design_reproduces_saved_result(base):
     assert r["Q_reb"] == pytest.approx(saved["Q_reb"], rel=1e-3)
 
 
+def test_srk_design_reproduces_saved_result():
+    column = json.loads((RESULTS / "columns.json").read_text())["packages"][1]
+    saved = json.loads((RESULTS / "srk_check.json").read_text())["designs"]["optimum"]
+    flow = PARAMS["column"]["distillate_kmol_h"] * (PARAMS["column"]["reflux"] + 1) / 3.6
+    r = dw.HeatPump(dw.new_flowsheet("SRK"), column["x_dist"], flow).solve(saved["P_out"], saved["T_suction"], saved["T_hot_out"])
+    assert r["W"] == pytest.approx(saved["W"], rel=1e-3)
+    assert r["Q_reb"] == pytest.approx(saved["Q_reb"], rel=1e-3)
+
+
 def test_delivered_file_opens_and_holds_the_design():
     fs = dw.load_file(MODEL / "deisobutanizer_heat_pump.dwxmz")
     saved = json.loads((RESULTS / "optimum.json").read_text())["confirmed"]

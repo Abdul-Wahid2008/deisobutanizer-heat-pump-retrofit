@@ -124,6 +124,23 @@ def run_cases():
     print(df.groupby("tag").ok.agg(["size", "sum"]).to_string())
 
 
+def run_srk():
+    """The whole design again with Soave-Redlich-Kwong instead of Peng-Robinson: does the answer depend on the choice?"""
+    from . import dwsim_engine as dw
+    column = json.loads((RESULTS / "columns.json").read_text())["packages"][1]
+    x, t_hot = column["x_dist"], column["T_bottom"] + HP["min_approach_K"]
+    flow = COL["distillate_kmol_h"] * (COL["reflux"] + 1) / 3.6
+    hp = dw.HeatPump(dw.new_flowsheet("SRK"), x, flow)
+    best = (ind.bubble_P(x, t_hot + HP["min_condensing_margin_K"], ind.flasher_srk), t_hot - HP["min_approach_K"], t_hot)
+    out = {}
+    for tag, (p, ts, th) in dict(optimum=best, paper_preheat=(24.52, 344.0, 355.0)).items():
+        r = hp.solve(p, ts, th)
+        r["A_reb"], _ = ind.reboiler_area(x, r["Q_reb"], p, r["T_discharge"], column["T_bottom"], th)
+        r["A_pre"], _ = ind.preheater_area(r["Q_pre"], hp.T_overhead, ts, th, r["T_subcooled"])
+        out[tag] = r
+    write_json("srk_check.json", dict(column=dict(Q_reb=column["Q_reb"], Q_cond=column["Q_cond"]), designs=out))
+
+
 def build_file(case, column):
     """One DWSIM file that holds the column and the chosen heat pump, plus its stream table."""
     from . import dwsim_engine as dw

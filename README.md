@@ -2,7 +2,7 @@
 
 A refinery column that separates isobutane from n-butane uses 10.5 MW of steam. This project finds the heat pump design that cuts its cost and CO2 the most on India's grid, and shows when it stops being worthwhile.
 
-**Result:** compressing the overhead vapour to only 15.4 atm, and keeping a little steam, cuts CO2 by about 55% with an estimated 2.3-year payback. A published design at 24.5 atm cuts it by about 38% under the same conditions.
+**Result:** compressing the overhead vapour to only 15.4 atm, and keeping a little steam, cuts CO2 by about 55% against gas-fired steam, with an estimated 2.3-year payback. A published design at 24.5 atm cuts it by about 38% when recalculated under the same conditions.
 
 ![CO2 cut against grid emission factor for the three designs](figures/co2_vs_grid.png)
 
@@ -16,8 +16,10 @@ A refinery column that separates isobutane from n-butane uses 10.5 MW of steam. 
 ## How it was checked
 
 - Every validated quantity is within 5% of the published study (Coelho et al., Processes 2026, 14, 867).
-- A second column solver and compressor model, written without DWSIM, agree within 0.4% on column duties and 1.3% on compressor power across all 556 cases.
-- 25 automated tests cover material and energy balances, hand-calculated costs, design limits, the DWSIM file and the dashboard's equations.
+- A second column solver and compressor model, written without DWSIM, agree within 0.4% on column duties and 1.3% on compressor power across all 556 cases. It uses the same type of equation of state (Peng-Robinson), so it tests the calculation, not the property method.
+- Repeating the design with Soave-Redlich-Kwong gives a 54% cut and the same 2.3-year payback.
+- The cost equations return the published study's own totals within 0.2% for energy and 2.1% for equipment.
+- 28 automated tests cover material and energy balances, hand-calculated costs, design limits, the DWSIM file and the dashboard's equations.
 
 ## Run it
 
