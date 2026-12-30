@@ -2,6 +2,8 @@
 
 A refinery column that separates isobutane from n-butane uses 10.5 MW of steam. This project finds the heat pump design that cuts its cost and CO2 the most on India's grid, and shows when it stops being worthwhile.
 
+**[Open the live dashboard](https://abdul-wahid2008.github.io/deisobutanizer-heat-pump-retrofit/dashboard.html)**
+
 **Result:** compressing the overhead vapour to only 15.4 atm, and keeping a little steam, cuts CO2 by about 55% against gas-fired steam, with an estimated 2.3-year payback. A published design at 24.5 atm cuts it by about 38% when recalculated under the same conditions.
 
 ![CO2 cut against grid emission factor for the three designs](figures/co2_vs_grid.png)
@@ -9,7 +11,7 @@ A refinery column that separates isobutane from n-butane uses 10.5 MW of steam. 
 | Open this | What it is |
 | --- | --- |
 | [`report.pdf`](report.pdf) | The full report: method, checks, results, limits |
-| [`dashboard.html`](dashboard.html) | Interactive page: download it and open it in a browser to move prices, pressure and grid emissions |
+| [Live dashboard](https://abdul-wahid2008.github.io/deisobutanizer-heat-pump-retrofit/dashboard.html) | Interactive page: move prices, pressure and grid emissions (file: [`dashboard.html`](dashboard.html)) |
 | [`model/deisobutanizer_heat_pump.dwxmz`](model/deisobutanizer_heat_pump.dwxmz) | DWSIM file with the column and the recommended heat pump |
 | [`params.yaml`](params.yaml) | Every assumption, with its source and range |
 
